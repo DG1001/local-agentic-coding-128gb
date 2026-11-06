@@ -301,9 +301,19 @@ load_spec() {
             # Qualitaet bei KURZEM Kontext druecken. Unsere Aufgaben sind kurz,
             # und die nativen 262144 sind ohnehin doppelt so viel wie wir nutzen.
             DEF_CTX=131072
+            # Praefix-Cache ausdruecklich an (06.11.2026). Die Bauart ist
+            # hybrid (Gated DeltaNet plus Attention); fuer solche Modelle
+            # laesst vLLM den Cache ohne Angabe aus. Gemessen in der
+            # Gutachten-App: prefix_cache_queries_total 0, 1,8 Mio. gelesene
+            # auf 11.400 erzeugte Token -- jede Anfrage las die ganze Arbeit
+            # von vorn. Flaggen wie bei den NemotronH-Profilen; align braucht
+            # eine Stapelgrenze ueber der Blockgroesse des Zustandsspeichers.
             EXTRA=(--quantization compressed-tensors
                    --attention-backend triton_attn
                    --speculative-config '{"method":"mtp","num_speculative_tokens":2}'
+                   --max-num-batched-tokens 8192
+                   --enable-prefix-caching
+                   --mamba-cache-mode align
                    --reasoning-parser qwen3
                    --tool-call-parser qwen3_coder)
             # Der Checkpoint bringt sein eigenes FP8-Schema fuer den KV-Cache mit;
