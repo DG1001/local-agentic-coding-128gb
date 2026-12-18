@@ -43,8 +43,10 @@ for A in $AUFGABEN; do
     }
     echo "### $A gestartet $(date +%H:%M:%S)" >> "$ZIEL/verlauf.log"
     T0=$(date +%s)
-    timeout 5400 opencode run -m "$MODELL" --auto --dir "$W" \
-        "$(cat "$BASIS/tasks/$A/aufgabe.md")" > "$ZIEL/$A.log" 2>&1
+    # opencode 2.x has no --dir any more; it works in the current directory.
+    # stdin from /dev/null: otherwise it waits for piped input forever.
+    ( cd "$W" && timeout 5400 opencode run -m "$MODELL" --auto \
+        "$(cat "$BASIS/tasks/$A/aufgabe.md")" < /dev/null ) > "$ZIEL/$A.log" 2>&1
     RC=$?
     T1=$(date +%s)
     DAUER=$((T1-T0))
