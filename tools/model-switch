@@ -871,7 +871,14 @@ case "${1:-status}" in
         G="$HOME/gguf/Muse-Glimmer-1.5-30B-GGUF"
         LLAMA_GGUF="$G/Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
         LLAMA_NAME=muse-glimmer-1.5
-        CTX="${CTX:-131072}"
+        # KV-Speicher nur in den 13 globalen Schichten (2 KV-Koepfe x 128, f16):
+        # 13 KiB je Token, 262144 also 3,3 GiB, 1M 13 GiB. Mehr als 262144 nur
+        # mit groesserem --cache-ram: der Server legt den Stand des Platzes dort
+        # ab, wenn opencode kurze Nebenanfragen dazwischenschiebt. Passt der
+        # Stand nicht in die 8 GiB, muss er den Kontext danach neu einlesen
+        # (abgeleitet, nicht gemessen).
+        # Der Pruefstand lief mit 131072.
+        CTX="${CTX:-262144}"
         # Dieser Bau kennt --no-mmap nicht mehr. Laden dauert so etwa 10 s.
         LLAMA_LADEN=(--load-mode none)
         # Dicht heisst: 19 GB je Token lesen, bei 273 GB/s rund 14 tok/s
