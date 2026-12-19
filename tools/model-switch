@@ -27,6 +27,7 @@
 #   model-switch nemo35super  Nemotron-3.5-Super-VL :8889 (vLLM-nightly, 120B-A12B, DFlash)
 #   model-switch qwen38flash  Qwen3.8-Flash-Next  :8889  (llama.cpp/PR 28243, MTP)
 #   model-switch glm53flash   GLM-5.3-Flash       :8889  (llama.cpp)
+#   model-switch glimmer      Muse-Glimmer-1.5-30B :8889 (llama.cpp, dicht, DFlash-2)
 #   model-switch stop         alles stoppen
 #   model-switch status       was laeuft gerade
 #
@@ -593,7 +594,9 @@ start_llama() {
     echo "Starte llama-server ($LLAMA_NAME, ctx ${CTX:-65536}, ${PARALLEL:-1} Slot) ..."
     # --no-mmap: mit mmap laedt der GB10 laut PR ggml-org/llama.cpp#27742
     #   zehnfach langsamer. Ohne mmap 80 s statt Minuten -- die Gewichte
-    #   passen, solange sonst nichts geladen ist.
+    #   passen, solange sonst nichts geladen ist. Neuere Baue (ab Dezember
+    #   2026) kennen --no-mmap nicht mehr und brechen damit ab; dort setzt
+    #   der Eintrag LLAMA_LADEN=(--load-mode none), das dasselbe bewirkt.
     # --jinja: ohne die modelleigene Vorlage kein sauberes Werkzeugformat,
     #   und dann taugt es fuer Agenten nicht.
     # --parallel 1: die Vorgabe von vier Slots teilt den KV-Speicher auf vier
@@ -604,7 +607,7 @@ start_llama() {
     #   soviel wie vier mit 16384 und gibt den Kontext am Stueck.
     setsid "${LLAMA_BIN:-$HOME/code/llama.cpp/build/bin/llama-server}" \
         -m "$gguf" -c "${CTX:-65536}" -ngl "${NGL:-99}" \
-        --parallel "${PARALLEL:-1}" --no-mmap --jinja \
+        --parallel "${PARALLEL:-1}" "${LLAMA_LADEN[@]}" --jinja \
         --alias "$LLAMA_NAME" --host 127.0.0.1 --port "$VLLM_PORT" \
         "${LLAMA_EXTRA[@]}" \
         > "$HOME/llama-server.log" 2>&1 < /dev/null &
@@ -781,6 +784,8 @@ status() {
 
 # Zusatzflags je Eintrag; leer, solange keiner welche setzt.
 LLAMA_EXTRA=()
+# Wie die Gewichte geladen werden; der Eintrag kann es fuer neuere Baue ersetzen.
+LLAMA_LADEN=(--no-mmap)
 
 case "${1:-status}" in
     ds4)                          start_ds4 ;;
@@ -854,9 +859,45 @@ case "${1:-status}" in
         # wurde nicht gebraucht.
         LLAMA_EXTRA=(--spec-type draft-mtp --spec-draft-n-max 2)
         start_llama ;;
+    glimmer)
+        # Muse Glimmer 1.5 (Meta, 18.12.2026, Apache 2.0): 30B DICHT, Text, Bild
+        # und Video, 1M Kontext; 13 globale und 39 Schiebefenster-Schichten
+        # (2048), daher wenig KV-Speicher. GGUF von ggml-org, Q4_K_M aus BF16
+        # (Einbettung, Ausgabe und Aufmerksamkeit Q8_0), 19 GB.
+        # Eigener Arbeitsbaum auf dem Hauptzweig ab #35153 (18.12.2026): erst
+        # dort kennt llama.cpp den Bildkodierer von 1.5. Der Ordnername ist
+        # historisch, der Bau traegt auch das Modell, fuer das er angelegt wurde.
+        LLAMA_BIN="$HOME/code/llama.cpp-nemochonk/build/bin/llama-server"
+        G="$HOME/gguf/Muse-Glimmer-1.5-30B-GGUF"
+        LLAMA_GGUF="$G/Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+        LLAMA_NAME=muse-glimmer-1.5
+        CTX="${CTX:-131072}"
+        # Dieser Bau kennt --no-mmap nicht mehr. Laden dauert so etwa 10 s.
+        LLAMA_LADEN=(--load-mode none)
+        # Dicht heisst: 19 GB je Token lesen, bei 273 GB/s rund 14 tok/s
+        # Obergrenze, erreicht werden 11,5. Meta liefert ein Entwurfsmodell mit
+        # (DFlash-2, ~2,8B, als Q8_0 3 GB), das bis zu 15 Token vorschlaegt;
+        # trainiert ist es auf Bloecke von 16, mehr kappt llama.cpp selbst.
+        # Gemessen am 19.12.2026, throughput.py (Erzeugen / 16,8k Eingabe):
+        #     ohne Entwurf   11,5 / 11,2 tok/s
+        #     DFlash-2 15    21,8 / 22,2 tok/s
+        # Bei Quelltext deutlich mehr (41 tok/s gegen 17 bei Prosa, greedy),
+        # im Pruefstand im Mittel 43 tok/s: 86/86 in 20:36 und 20:43, t5-wiki
+        # 67/67 in 8:29. Belegt mit 131k Kontext rund 25 GB.
+        # Werte laut Modellkarte: temp 1.0, top_p 0.95, top_k 64.
+        # reasoning_effort: low|medium|high|xhigh, Vorgabe xhigh -- so wurde
+        # gemessen. Fuer kurze Antworten (Sprachassistent) besser je Anfrage
+        # niedriger setzen, sonst denkt es vor jedem Satz lange nach.
+        LLAMA_EXTRA=(
+            --mmproj "$G/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf"
+            --temp 1.0 --top-p 0.95 --top-k 64
+            --spec-type draft-dflash2 -md "$G/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf"
+            -ngld 99 --spec-draft-n-max 15
+        )
+        start_llama ;;
     laguna|kat|agentworld|qwen27b|nemotron|nemotronspec|nemo3super|nemo3omni|nemo35super|qwen36moe|qwen38|ornith|ornith-voice|qwen36nvfp4|qwen36nvfp4-voice|qwenvl|qwenvl30|qwen4moe|qwen4moe-voice)
             start_vllm "$1" ;;
     stop)   stop_ds4; stop_vllm; stop_llama; echo "Alles gestoppt."; free -h | awk 'NR==2{print "Frei: "$7}' ;;
     status) status ;;
-    *)      sed -n '2,28p' "$0"; exit 2 ;;
+    *)      awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 2 ;;
 esac

@@ -577,7 +577,8 @@ llama-server -m Muse-Glimmer-1.5-30B-Q4_K_M.gguf \
 
 The draft model was trained on blocks of 16 tokens. llama.cpp caps
 `--spec-draft-n-max` at 15 and says so in the log. About 25 GB stay resident
-with a 131,072-token context.
+with a 131,072-token context. The same configuration is the `glimmer` profile
+in `tools/model-switch`.
 
 ### Qwen4-35B-A3B: perfect twice, without thinking
 
