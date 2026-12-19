@@ -133,6 +133,29 @@
         "end_to_end_tok_s": 18.1,
         "note": "same server with SPEC=0, measured the same day"
       }
+    },
+    "qwen4moe": {
+      "name": "Qwen4-35B-A3B (FP8)",
+      "engine": "vLLM (qwen4 image) + MTP",
+      "speculative_decoding": true,
+      "generation_tok_s": 30.8,
+      "end_to_end_tok_s": 30.1,
+      "end_to_end_input_tokens": 16847,
+      "note": "measured 19 December 2026 on the qwen4moe-voice profile (--gpu-memory-utilization 0.68); a repeat read 30.8 / 28.7. MTP acceptance length 1.7-1.9 on the prose prompt. Lower than Qwen3.6-35B-A3B at FP8 (50.0) despite a similar active size; the cause was not investigated. Without speculation not measured."
+    },
+    "glimmer15": {
+      "name": "Muse Glimmer 1.5 30B (Q4_K_M)",
+      "engine": "llama.cpp llama-server + DFlash-2",
+      "speculative_decoding": true,
+      "generation_tok_s": 21.8,
+      "end_to_end_tok_s": 22.2,
+      "end_to_end_input_tokens": 16864,
+      "without_speculation": {
+        "generation_tok_s": 11.5,
+        "end_to_end_tok_s": 11.2,
+        "note": "same build, draft model off, measured the same day"
+      },
+      "note": "dense: 19 GB read per token puts the ceiling near 14 tok/s, and 11.5 without speculation is 80 % of it. A repeat with DFlash-2 read 20.8 / 23.3."
     }
   }
 }

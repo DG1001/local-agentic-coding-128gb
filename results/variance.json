@@ -141,6 +141,30 @@
         86
       ],
       "note": "Two opencode runs, 12:45 and 15:59. Run 1 scored zero on t2-refactor: the model introduced a circular import, announced the fix and ended its turn without making it. A repeat of only t2 scored 17/17. t5-wiki: 67/67 both times."
+    },
+    "Qwen4-35B-A3B (FP8)": {
+      "runs": 2,
+      "scores": [
+        86,
+        86
+      ],
+      "note": "Both perfect, 27:59 and 20:12. Per task the runs move in opposite directions: t1 83 s then 211 s, t3 889 s then 669 s."
+    },
+    "Mistral 5 Nano Preview (MXFP4 vs Q8_0)": {
+      "runs": 2,
+      "scores": [
+        86,
+        86
+      ],
+      "note": "Two confounds at once: Q8_0 instead of BF16 for the non-expert weights, and MTP on in one run and off in the other. Both perfect, 58:37 and 84:14 - the slower run is the faster-decoding one, because on t3 the model started two review sub-agents of its own accord."
+    },
+    "Muse Glimmer 1.5 (Q4_K_M + DFlash-2)": {
+      "runs": 2,
+      "scores": [
+        86,
+        86
+      ],
+      "note": "Both perfect, 20:36 and 20:43. The totals agree to seven seconds; per task they do not (t2 200 s and 344 s, t4 319 s and 229 s)."
     }
   }
 }

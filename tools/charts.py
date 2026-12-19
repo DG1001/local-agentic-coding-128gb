@@ -275,10 +275,14 @@ def main():
         # Wert. GLM-5.3-Flash steht bewusst NICHT hier -- seine 9 sind die
         # Punktzahl der unberuehrten Saat, keine Leistung des Modells, und in
         # einem Diagramm "Punktzahl gegen Durchsatz" waere das eine Luege.
-        ("Qwen3.8-Flash-Next · 2 runs", d["qwen38flash"]["end_to_end_tok_s"], [86, 86], BETONT, 9, 4),
+        ("Qwen3.8-Flash-Next · 2 runs", d["qwen38flash"]["end_to_end_tok_s"], [86, 86], BETONT, 14, -14),
         ("Kolibri-1 · 2 runs", d["kolibri"]["end_to_end_tok_s"], [85, 84], BALKEN, 9, -8),
         # Nemotron-3.5-Super: 69 und 86, der Balken reicht bis in die Mitte.
         ("Nemotron-3.5-Super · 2 runs", d["nemo35super"]["end_to_end_tok_s"], [69, 86], BALKEN, 9, 60),
+        # Dezember 2026: zwei weitere Paare auf 86. Mistral 5 Nano fehlt bewusst --
+        # ohne throughput.py-Messung gibt es keinen x-Wert, der zu den anderen passt.
+        ("Qwen4-35B-A3B · 2 runs", d["qwen4moe"]["end_to_end_tok_s"], [86, 86], BETONT, 70, -28),
+        ("Muse Glimmer 1.5, dense · 2 runs", d["glimmer15"]["end_to_end_tok_s"], [86, 86], BETONT, -30, 78),
     ]
     p = streu(daten, "What a score costs in speed",
               "vertical bars are repeated runs of one configuration, not error bars",
@@ -287,7 +291,7 @@ def main():
 
     # --- hidden tests passed, per task
     reihenfolge = sorted(m.items(), key=lambda kv: -kv[1]["total_hidden_passed"])
-    daten = [(v2["name"].replace("NVIDIA-Nemotron-3.5-Lightning-30B-A3B", "Nemotron-3.5-Lightning"),
+    daten = [(v2["name"].replace("NVIDIA-Nemotron-3.5-Lightning-30B-A3B", "Nemotron-3.5-Lightning").replace("-120B-A12B", ""),
               [v2["tasks"][a2]["hidden_passed"] for a2 in
                ("t1-debug", "t2-refactor", "t3-neubau", "t4-feature")])
              for _, v2 in reihenfolge]

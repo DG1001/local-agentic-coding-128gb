@@ -52,6 +52,9 @@ tests pass.**
 | **Ternary-Bonsai-2-27B** (PQ2_0) | dense | **7.2 GB** | **86 / 86** # | 2:51:23 | 184 | 113 |
 | Kolibri-1 (FP8) | MoE | 79 GB | 85 / 86 ◊ | 33:07 | — | 70 |
 | **Nemotron-3.5-Super-120B-A12B** (NVFP4 + DFlash) | MoE | 75 GB | **86 / 86** ※ | **15:59** | — | 68 |
+| **Qwen4-35B-A3B** (FP8 + MTP) | MoE | 60 GB | **86 / 86** ◆ | 27:59 | — | 166 |
+| **Mistral 5 Nano Preview** (MXFP4 + MTP) | MoE | 60 GB | **86 / 86** ◇ | 58:37 | — | 61 |
+| **Muse Glimmer 1.5** (Q4_K_M + DFlash-2) | dense | 19 GB | **86 / 86** ✧ | **20:36** | — | 138 |
 
 § Added later, not part of the original round. Two opencode runs: 69/86 and
 86/86. The 69 was `t2-refactor` scoring zero because the rewrite dropped one
@@ -105,6 +108,23 @@ turn without making it. **15:59 is the fastest perfect run in this collection**,
 at 20.6 end-to-end tokens per second, about a third of the previous holder's.
 Tool calls were counted from opencode's session database, as for Kolibri-1. See
 [Nemotron-3.5-Super](#nemotron-35-super-the-fastest-perfect-run-at-a-third-of-the-speed) below.
+
+◆ Added later: Alibaba's multimodal mixture-of-experts, 3B active, released
+4 December 2026 under Apache 2.0. Two opencode runs, 86/86 in 27:59 and 20:12,
+reasoning off. Tool calls were counted from opencode's session database, as for
+Kolibri-1. See [December 2026](#december-2026-three-more-models-all-perfect-twice) below.
+
+◇ Added later: Mistral's 95B mixture-of-experts preview, 6.7B active, released
+17 December 2026. Its reasoning cannot be switched off. Two runs, both 86/86:
+58:37 on the published MXFP4 file, and 84:14 on a local Q8_0 requantisation
+that decodes faster. The second run was slower because the model reviewed its
+finished `t3-neubau` with two sub-agents it started by itself.
+
+✧ Added later: Meta's **dense** 30B, released 18 December 2026 under Apache 2.0.
+Two runs, 86/86 in 20:36 and 20:43, and 67/67 on t5-wiki in 8:29. Dense means
+19 GB read per token and about 11.5 tok/s on its own. The 3 GB draft model Meta
+ships roughly doubles that in the throughput test, and on the benchmark it is
+as fast as the mixture-of-experts models.
 
 † **Not a typo, and the most important number in this table.** Nemotron has
 since been run **thirteen** times on the identical tasks, scoring anywhere from
@@ -178,6 +198,13 @@ deliberately not plotted:** its 9 is the score of the untouched seed, so
 placing it on a score axis would assert something the measurement does not
 support.
 
+Two pairs added in December 2026 also sit on 86. Qwen4-35B-A3B at 30.1 tok/s
+and Muse Glimmer 1.5 at 22.2 both finished t1–t4 in about twenty minutes
+(27:59 and 20:12, 20:36 and 20:43), and Glimmer is a dense model sitting among
+the slow ones on this axis. Mistral 5 Nano Preview is not plotted: its weights
+were deleted before throughput.py was run on it, and a number from another
+method does not belong on this axis. See [December 2026](#december-2026-three-more-models-all-perfect-twice).
+
 ## Hardware
 
 - ASUS Ascent GX10 — NVIDIA GB10, 128 GB unified LPDDR5X (121 GiB usable),
@@ -213,7 +240,11 @@ and slowest model measured, and **no software fixes it** — the dense 27B runs 
 
 Quantization is the second lever and it is nearly as large: among models that
 activate ~3B parameters, NVFP4 reads 78.7 tok/s where BF16 reads 30.8.
-Speculative decoding is the third, worth another 1.5×.
+Speculative decoding is the third, worth another 1.5×. A dense model with a
+well-matched draft model is the one exception measured so far: Muse Glimmer
+1.5 (30B dense, 19 GB) reads 11.5 tok/s alone and 21.8 with its draft model,
+and matched the mixture-of-experts models on wall clock. See
+[December 2026](#december-2026-three-more-models-all-perfect-twice).
 
 ![Throughput by model](docs/charts/throughput.svg)
 
@@ -474,6 +505,129 @@ which does not answer within a few minutes will kill it mid-load. At
 free and 8 GB sat in swap. At 0.75 (run 2), 389,000 tokens of KV cache remain
 with the draft model loaded, enough for nearly three full 131,072-token contexts.
 
+## December 2026: three more models, all perfect twice
+
+Three models released within two weeks went through the same four tasks under
+opencode 2.x, twice each. All six runs scored 86/86, so the suite cannot say
+which of them is best at this kind of work (see the limitations below).
+What separates them is wall clock, how many tokens they write, and how they
+spend them.
+
+| | Qwen4-35B-A3B | Mistral 5 Nano Preview | Muse Glimmer 1.5 |
+|---|---|---|---|
+| Released | 4 Dec, Alibaba, Apache 2.0 | 17 Dec, preview, Mistral's own licence | 18 Dec, Meta, Apache 2.0 |
+| Type | MoE, 35B / 3B active | MoE, 95B / 6.7B active | **dense**, 30B |
+| Weights | FP8, 60 GB | MXFP4 experts + BF16, 60 GB | Q4_K_M, 19 GB + 3 GB draft model |
+| Engine | vLLM, MTP (3 tokens) | llama.cpp, MTP (2 tokens) | llama.cpp, DFlash-2 (15 tokens) |
+| Reasoning | off | on, cannot be disabled | on, default `xhigh` |
+| Run 1, t1–t4 | 86 / 86 in 27:59 | 86 / 86 in 58:37 | 86 / 86 in **20:36** |
+| Run 2, t1–t4 | 86 / 86 in 20:12 | 86 / 86 in 84:14 (Q8_0, no MTP) | 86 / 86 in **20:43** |
+| Output tokens, t1–t4 | 68,209 / 49,678 | 82,766 / 162,055 | **44,618 / 43,791** |
+| Tool calls, t1–t4 | 164 / 150 | 116 / 207 | 89 / 79 |
+| Generation / end-to-end | 30.8 / 30.1 tok/s | not measured | 21.8 / 22.2 tok/s |
+| t5-wiki | not run | not run | **67 / 67** in 8:29 |
+
+Output tokens and tool calls come from opencode's session database
+(`tools/opencode-counts.py`), sub-agents included. llama.cpp reports reasoning
+inside the output tokens, so the Mistral and Glimmer columns include it; Qwen4
+did not reason.
+
+### Muse Glimmer 1.5: a dense model as fast as the mixture-of-experts
+
+[Finding 1](#1-bandwidth-decides-which-models-are-worth-running) says a dense
+model loses on this machine, and without help Glimmer confirms it. At Q4_K_M it
+reads 19 GB of weights for every token, which caps it near 14 tok/s at
+273 GB/s. It reaches 11.5, about 80 % of that.
+
+Meta ships a 2.8B draft model for it (DFlash-2), which proposes up to 15
+tokens at a time for the large model to check in one pass. With it,
+throughput.py reads 21.8 tok/s generating and 22.2 end-to-end. On a short code
+prompt it reached 41 tok/s, against 17 on prose. Agent work is mostly code and
+edits that repeat text the model has just read. In run 1, 80 % of all
+generated tokens came from accepted drafts, and the server averaged 43 tok/s
+while generating, twice the throughput.py figure.
+
+The second half of the result is how little it writes. Glimmer used about
+44,000 output tokens for t1–t4, reasoning at `xhigh` included. Qwen4-35B-A3B
+used 50,000–68,000 without reasoning at all, and Mistral 5 Nano 83,000 and
+162,000. The two runs finished seven seconds apart, 20:36 and 20:43, the
+closest pair of repeated wall clocks in this collection. Per task they differ
+more (t2 took 200 s and 344 s, t4 319 s and 229 s) and cancel out. On t5-wiki it
+scored 67/67 in 8:29. Nemotron-3.5-Super needed 8:51 and 10:39 there, and
+Kolibri-1 scored 62/67 in 23:06.
+
+Two cautions. Meta's model card claims a third of Qwen4's tokens per task
+(66K against 205K, both at `xhigh`, measured by Artificial Analysis). Here the
+gap is 10–35 %, with Qwen4 not reasoning at all. And the weights tested are ggml-org's Q4_K_M
+conversion from BF16, not Meta's own NVFP4 checkpoint, which was trained for
+4-bit inference and targets vLLM. That path was not tried.
+
+**Running it.** llama.cpp master from 18 December or later (support for the
+1.5 vision encoder arrived in #35153), with the GGUF, draft model and projector
+from `ggml-org/Muse-Glimmer-1.5-30B-GGUF`:
+
+```bash
+llama-server -m Muse-Glimmer-1.5-30B-Q4_K_M.gguf \
+  --mmproj mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf \
+  -c 131072 -ngl 99 --parallel 1 --load-mode none --jinja \
+  --temp 1.0 --top-p 0.95 --top-k 64 \
+  --spec-type draft-dflash2 -md dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf \
+  -ngld 99 --spec-draft-n-max 15
+```
+
+The draft model was trained on blocks of 16 tokens. llama.cpp caps
+`--spec-draft-n-max` at 15 and says so in the log. About 25 GB stay resident
+with a 131,072-token context.
+
+### Qwen4-35B-A3B: perfect twice, without thinking
+
+Alibaba's multimodal mixture-of-experts ran on vLLM from a dedicated image tag
+(`vllm/vllm-openai:qwen4`), because older releases do not know the
+architecture. It thinks only when a request asks for a reasoning effort, and
+opencode sends none, so both runs are reasoning-off. Both scored 86/86, in 27:59
+and 20:12. As with Qwen3.8-Flash-Next the spread is all wall clock, and it runs
+in both directions: t1 took 83 s and then 211 s, t3 889 s and then 669 s. It made
+the most tool calls of the three, 164 and 150, and wrote 166 tests of its own
+in each run.
+
+Its throughput is lower than its size suggests: 30.8 tok/s generating, with
+MTP, against 50.0 for Qwen3.6-35B-A3B at FP8 with a similar number of active
+parameters. The cause was not investigated. The model is resident at about
+70 GiB, including an n-gram embedding table, and needs
+`--gpu-memory-utilization` of at least 0.59 before any KV cache. The profile is
+`qwen4moe` in `tools/model-switch`.
+
+### Mistral 5 Nano Preview: what the shared weights cost
+
+Mistral's preview is the largest of the three: 95B parameters, 6.7B active,
+512 experts of which ten run per token, plus a shared expert, sparse attention
+and a built-in MTP head. ggml-org's GGUF keeps the experts in MXFP4, as Mistral
+ships them, and everything else in BF16. That remainder of about 8 GB is read
+in full for every token, while only 10 of 512 experts are. At 273 GB/s that
+alone caps decoding near 30 tok/s, and the published file reached 22.2
+without speculation.
+
+Requantising only that remainder to Q8_0 helped. The experts were copied
+unchanged, and a handful of small, precision-sensitive tensors kept their
+original type. The result is 55 GB and decodes at 36.2 tok/s. Built-in MTP then
+helped on code (39–42 tok/s) but cost more on prose (26–33).
+All Mistral speeds here come from a simpler method than throughput.py: greedy
+decoding, short prompts, reasoning effort low. The weights were deleted before throughput.py was run,
+so the model is not on the throughput and trade-off charts.
+
+Run 1 (published MXFP4 file, MTP 2) took 58:37. Run 2 (Q8_0, no MTP) was
+20–30 % faster on t1, t2 and t4, matching the faster decoding, and still took
+84:14 overall. On t3-neubau its own 39 tests passed after the first pytest. The
+model then started two sub-agents on its own, one to check the work against
+the task and one for a final review. The task took 56:32, 77 turns and 107,525
+output tokens. The score did not change. **The faster configuration produced the slower
+run, because the model chose to do more work.**
+
+**Running it.** llama.cpp master from 18 December (model support and built-in
+MTP landed that week). This build no longer accepts `--no-mmap`; it was
+replaced by `--load-mode none`. Reasoning cannot be switched off; the effort
+defaults to `high`.
+
 ### Also here
 
 → [**Running these models**](docs/operations.md) — vLLM flags that cost real
@@ -493,7 +647,8 @@ Read the numbers with these in mind:
   A benchmark where the top is crowded measures nothing at the top. The two
   later models did produce spread — but almost all of it comes from one
   all-or-nothing import in one task, which is spread from grading mechanics, not
-  from difficulty.
+  from difficulty. By December 2026 twelve configurations had reached 86/86,
+  and the three models added then scored it on all six of their runs.
 - **Qwen3.6-35B-A3B ran once, under opencode only.** It and
   Nemotron-3.5-Lightning were added months after the original five, on the same
   tasks and the same 131,072-context configuration. Nemotron has since been run
@@ -575,6 +730,8 @@ tools/
   charts.py               regenerates docs/charts/*.svg from results/*.json
   throughput.py           the throughput method, previously prose only
   zuege.py                turn economy of a Java-harness run, from its log
+  opencode-counts.py      tool calls, turns and tokens per task, read from
+                          opencode 2.x's session database
   pruefe-seeds.sh         checks the published task seeds still match the
                           working copy the runs are measured from
   cc-local                launches Claude Code against a local model
@@ -600,6 +757,11 @@ Long `opencode run` invocations must be detached with `setsid`, or a session
 manager can reap them mid-flight and take the child process with it. Two early
 runs died this way and looked like model failures until the logs said
 otherwise. `run.sh` writes a completion file that an external watcher polls.
+
+opencode 2.x dropped `--dir` and waits for standard input when it is not a
+terminal. `run.sh` therefore changes into the task directory and gives it
+`/dev/null`. For a model served on a port other than 8889, set `PROBE_URL`, or
+the liveness check skips every task as hung within seconds.
 
 ## License
 

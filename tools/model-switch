@@ -14,6 +14,8 @@
 #   model-switch nemotronspec dasselbe + DSpark   :8889  (vLLM 0.27.1)
 #   model-switch qwen36moe    Qwen3.6-35B-A3B     :8889  (vLLM)
 #   model-switch qwen38       Qwen3.8-27B dicht   :8889  (vLLM, NVFP4 + MTP)
+#   model-switch qwen4moe     Qwen4-35B-A3B FP8   :8889  (vLLM, Abbild :qwen4, MTP)
+#   model-switch qwen4moe-voice dito, Dauerbetrieb :8889 (vLLM, 0.68)
 #   model-switch ornith       Ornith-1.5-35B-A3B  :8889  (vLLM, NVFP4)
 #   model-switch ornith-voice dito, Dauerbetrieb  :8889  (vLLM, 0.55)
 #   model-switch qwen36nvfp4  Qwen3.6-35B-A3B     :8889  (vLLM, NVFP4 statt FP8)
@@ -321,6 +323,39 @@ load_spec() {
             KV_DTYPE=${KV_DTYPE:-auto}
             GPU_UTIL=${GPU_UTIL:-0.84} ;;
 
+        qwen4moe|qwen4moe-voice)
+            # Qwen4-35B-A3B, FP8 (Alibaba, 04.12.2026, Apache 2.0): multimodal MoE,
+            # 3B aktiv, GPU-Teil 39,7 GB, dazu 20,5 GB N-Gramm-Tabelle im Host-RAM
+            # (unified memory, zaehlt also mit). 60 GB auf der Platte.
+            # Rezept: recipes.vllm.ai/Qwen/Qwen4-35B-A3B?hardware=dgx_spark_gb10.
+            # Das Abbild ist ein eigenes Tag (aeltere vLLM kennen
+            # Qwen4MoeForConditionalGeneration nicht), multi-arch inkl. arm64.
+            # Auf SM121 gibt es keinen NVFP4-KV-Cache -> fp8, wie im Spark-Rezept.
+            # Erster Start nach dem Download kann das 600-s-Timeout reissen
+            # (Rezept): VLLM_ENGINE_READY_TIMEOUT_S und WARTEN hoch.
+            # reasoning_effort: xhigh/high(Vorgabe)/low/none; die Karte nennt
+            # an einer Stelle "off" -- nicht geprueft, welches der Server nimmt.
+            ABBILD=vllm/vllm-openai:qwen4
+            DIR=Qwen4-35B-A3B-FP8; SERVED=qwen4-35b-a3b; DEF_CTX=131072
+            UMGEBUNG="VLLM_USE_RUST_FRONTEND=1 VLLM_ENGINE_READY_TIMEOUT_S=1800"
+            WARTEN=${WARTEN:-1800}
+            EXTRA=(--trust-remote-code
+                   --enable-prefix-caching
+                   --disable-flashinfer-autotune
+                   --attention-config.indexer_kv_dtype fp8
+                   --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
+                   --reasoning-parser qwen4
+                   --tool-call-parser qwen4)
+            KV_DTYPE=${KV_DTYPE:-fp8}
+            # Dauerbetrieb als Sprachassistent (qwen4moe-voice): gemessen am 06.12.2026 belegt
+            # das Modell 69,6 GiB (Gewichte + N-Gramm-Tabelle) + 1,6 Aktivierungen + 1,0
+            # CUDA-Graphen = 72,1 GiB; KV-Cache 15,4 KB je Token. KORREKTUR: 0.64 scheiterte beim Start (1,51 GiB KV frei, 2,02 GiB fuer 131k noetig),
+            # der Start verbraucht mehr als die Endabrechnung. Mit 0.68 (82,7 GiB)
+            # bleiben 5,7 GiB KV (370k Token, 2,8 Sequenzen a 131k) und rund 43 GiB
+            # frei fuer whisper.cpp, Piper und sherpa-onnx. 0.55 wie bei ornith-voice
+            # reicht NICHT: das Modell selbst braucht schon 0.59.
+            # Ohne Angabe denkt Qwen4 nicht (geprueft), ein Sprachassistent braucht also nichts.
+            case "$1" in qwen4moe-voice) GPU_UTIL=${GPU_UTIL:-0.68} ;; *) GPU_UTIL=${GPU_UTIL:-0.75} ;; esac ;;
         ornith)
             # Ornith-1.5-35B-A3B in NVFP4, MIT, erschienen am 19.08.2026.
             # Dieselbe Bauart und dieselbe Groesse wie qwen36nvfp4 -- 35B
@@ -819,7 +854,7 @@ case "${1:-status}" in
         # wurde nicht gebraucht.
         LLAMA_EXTRA=(--spec-type draft-mtp --spec-draft-n-max 2)
         start_llama ;;
-    laguna|kat|agentworld|qwen27b|nemotron|nemotronspec|nemo3super|nemo3omni|nemo35super|qwen36moe|qwen38|ornith|ornith-voice|qwen36nvfp4|qwen36nvfp4-voice|qwenvl|qwenvl30)
+    laguna|kat|agentworld|qwen27b|nemotron|nemotronspec|nemo3super|nemo3omni|nemo35super|qwen36moe|qwen38|ornith|ornith-voice|qwen36nvfp4|qwen36nvfp4-voice|qwenvl|qwenvl30|qwen4moe|qwen4moe-voice)
             start_vllm "$1" ;;
     stop)   stop_ds4; stop_vllm; stop_llama; echo "Alles gestoppt."; free -h | awk 'NR==2{print "Frei: "$7}' ;;
     status) status ;;
